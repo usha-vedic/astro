@@ -888,66 +888,80 @@
         feedback.removeAttribute('hidden');
       }
 
-      if (form) {
-  form.addEventListener('submit', async function (e) {
-    e.preventDefault();
-    var v = getFormValues();
-    if (!v.name || !v.phone || !v.email || !v.date) {
-      showFeedback('Please Complete Required Details', 'Kindly enter your name, phone number, email, and preferred appointment date.');
-      return;
-    }
-    var btn = form.querySelector('button[type="submit"]');
-    btn.disabled = true;
-    try {
-      var res = await fetch('https://api.web3forms.com/submit', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-        body: JSON.stringify({
-          access_key: '31a66577-baa8-4696-a021-f814214a0dee',
-          subject: 'New booking: ' + v.service,
-          name: v.name,
-          phone: v.phone,
-          email: v.email,
-          service: v.service,
-          date: v.date
-        })
-      });
-      var data = await res.json();
-      if (data.success) {
-        showFeedback('Consultation Request Received',
-          'Thank you, ' + v.name + '. Your request for ' + v.service + ' on ' + v.date +
-          ' has been received. Please also click "Confirm via WhatsApp" to share your payment screenshot.');
-        form.reset();
-      } else {
-        throw new Error('failed');
+           function buildWhatsAppUrl(v) {
+        var msg = 'Namaste Sri Vidhya Astro Centre, I would like to book a consultation.' +
+          (v.name ? ' Name: ' + v.name + '.' : '') +
+          (v.service ? ' Service: ' + v.service + '.' : '') +
+          (v.date ? ' Preferred Date: ' + v.date + '.' : '') +
+          (v.phone ? ' Phone: ' + v.phone + '.' : '') +
+          (v.email ? ' Email: ' + v.email + '.' : '');
+        return 'https://wa.me/919840486863?text=' + encodeURIComponent(msg);
       }
-    } catch (err) {
-      showFeedback('Something went wrong', 'Please use "Confirm via WhatsApp" or call 98404 86863 to book.');
-    } finally {
-      btn.disabled = false;
-    }
-  });
-}
+
+      if (form) {
+        form.addEventListener('submit', async function (e) {
+          e.preventDefault();
+          var v = getFormValues();
+          if (!v.name || !v.phone || !v.email || !v.date) {
+            showFeedback('Please Complete Required Details', 'Kindly enter your name, phone number, email, and preferred appointment date.');
+            return;
+          }
+
+          var waUrl = buildWhatsAppUrl(v);
+          // Open a blank tab right now (allowed because it's from a click)
+          var waWindow = window.open('', '_blank');
+
+          var btn = form.querySelector('button[type="submit"]');
+          btn.disabled = true;
+          try {
+            var res = await fetch('https://api.web3forms.com/submit', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+              body: JSON.stringify({
+                access_key: '31a66577-baa8-4696-a021-f814214a0dee',
+                subject: 'New booking: ' + v.service,
+                from_name: 'Sri Vidhya Astro Centre Website',
+                name: v.name,
+                phone: v.phone,
+                email: v.email,
+                service: v.service,
+                date: v.date
+              })
+            });
+            var data = await res.json();
+            if (data.success) {
+              showFeedback('Consultation Request Received',
+                'Thank you, ' + v.name + '. Your request for ' + v.service + ' on ' + v.date +
+                ' has been received. Please tap Send in WhatsApp to confirm your slot and share your payment screenshot.');
+              form.reset();
+            } else {
+              throw new Error('failed');
+            }
+          } catch (err) {
+            showFeedback('Something went wrong', 'Please send your details on WhatsApp or call 98404 86863 to book.');
+          } finally {
+            btn.disabled = false;
+            // Whether email worked or not, send the customer to WhatsApp
+            if (waWindow) {
+              waWindow.location.href = waUrl;
+            } else {
+              window.location.href = waUrl; // fallback if the pop-up was blocked
+            }
+          }
+        });
+      }
 
       if (whatsappBtn) {
         whatsappBtn.addEventListener('click', function () {
           var v = getFormValues();
-          var msg = 'Namaste Sri Vidhya Astro Centre, I would like to book a consultation.' +
-            (v.name ? ' Name: ' + v.name + '.' : '') +
-            (v.service ? ' Service: ' + v.service + '.' : '') +
-            (v.date ? ' Preferred Date: ' + v.date + '.' : '') +
-            (v.phone ? ' Phone: ' + v.phone + '.' : '') +
-            (v.email ? ' Email: ' + v.email + '.' : '');
-          var waUrl = 'https://wa.me/919840486863?text=' + encodeURIComponent(msg);
           showFeedback(
             'Opening WhatsApp Confirmation',
             'Your consultation details for ' + (v.service || 'Vedic Astrology') + ' are ready to send on WhatsApp.'
           );
-          window.open(waUrl, '_blank', 'noopener,noreferrer');
+          window.open(buildWhatsAppUrl(v), '_blank', 'noopener,noreferrer');
         });
       }
     })();
   </script>
-
 
 </body></html>
