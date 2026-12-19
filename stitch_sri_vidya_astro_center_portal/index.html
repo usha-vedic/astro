@@ -889,19 +889,45 @@
       }
 
       if (form) {
-        form.addEventListener('submit', function (e) {
-          e.preventDefault();
-          var v = getFormValues();
-          if (!v.name || !v.phone || !v.email || !v.date) {
-            showFeedback('Please Complete Required Details', 'Kindly enter your name, phone number, email, and preferred appointment date.');
-            return;
-          }
-          showFeedback(
-            'Consultation Request Received',
-            'Thank you, ' + v.name + '. Your request for ' + v.service + ' on ' + v.date + ' has been logged. Our desk will confirm your slot shortly.'
-          );
-        });
+  form.addEventListener('submit', async function (e) {
+    e.preventDefault();
+    var v = getFormValues();
+    if (!v.name || !v.phone || !v.email || !v.date) {
+      showFeedback('Please Complete Required Details', 'Kindly enter your name, phone number, email, and preferred appointment date.');
+      return;
+    }
+    var btn = form.querySelector('button[type="submit"]');
+    btn.disabled = true;
+    try {
+      var res = await fetch('https://api.web3forms.com/submit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify({
+          access_key: '31a66577-baa8-4696-a021-f814214a0dee',
+          subject: 'New booking: ' + v.service,
+          name: v.name,
+          phone: v.phone,
+          email: v.email,
+          service: v.service,
+          date: v.date
+        })
+      });
+      var data = await res.json();
+      if (data.success) {
+        showFeedback('Consultation Request Received',
+          'Thank you, ' + v.name + '. Your request for ' + v.service + ' on ' + v.date +
+          ' has been received. Please also click "Confirm via WhatsApp" to share your payment screenshot.');
+        form.reset();
+      } else {
+        throw new Error('failed');
       }
+    } catch (err) {
+      showFeedback('Something went wrong', 'Please use "Confirm via WhatsApp" or call 98404 86863 to book.');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+}
 
       if (whatsappBtn) {
         whatsappBtn.addEventListener('click', function () {
@@ -910,7 +936,8 @@
             (v.name ? ' Name: ' + v.name + '.' : '') +
             (v.service ? ' Service: ' + v.service + '.' : '') +
             (v.date ? ' Preferred Date: ' + v.date + '.' : '') +
-            (v.phone ? ' Phone: ' + v.phone + '.' : '');
+            (v.phone ? ' Phone: ' + v.phone + '.' : '') +
+            (v.email ? ' Email: ' + v.email + '.' : '');
           var waUrl = 'https://wa.me/919840486863?text=' + encodeURIComponent(msg);
           showFeedback(
             'Opening WhatsApp Confirmation',
